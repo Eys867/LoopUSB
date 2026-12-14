@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.support.v4.media.session.MediaSessionCompat
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.SeekBar
@@ -22,7 +23,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
-import androidx.media.session.MediaSessionCompat
 
 class MainActivity : AppCompatActivity() {
 
@@ -174,7 +174,7 @@ class MainActivity : AppCompatActivity() {
 
         btnBt.setOnClickListener {
             btPedalEnabled = !btPedalEnabled
-            mediaSession.isActive = btPedalEnabled
+            mediaSession.setActive(btPedalEnabled)
             prefs.edit().putBoolean(PREF_BT_PEDAL, btPedalEnabled).apply()
             updateBtUi()
         }
@@ -225,7 +225,7 @@ class MainActivity : AppCompatActivity() {
         audioManager.registerAudioDeviceCallback(deviceCallback, null)
         refreshDevices()
         ensurePermissionAndStart()
-        mediaSession.isActive = btPedalEnabled
+        mediaSession.setActive(btPedalEnabled)
         uiHandler.post(uiTicker)
     }
 
@@ -233,7 +233,7 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         uiHandler.removeCallbacks(uiTicker)
         audioManager.unregisterAudioDeviceCallback(deviceCallback)
-        mediaSession.isActive = false
+        mediaSession.setActive(false)
         NativeBridge.nativeStop()
     }
 

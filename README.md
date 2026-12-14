@@ -1,6 +1,13 @@
-# USB Looper MVP (Android, Oboe, USB OTG)
+# USB Looper MK II — DeathCore Edition (Android, Oboe, USB OTG)
 
-Minimal low-latency guitar looper prototype for Android. Built for the Enya Nova Go Sonic use case: USB-C OTG audio in from the guitar, loop/overdub in the app, audio out back to a USB device.
+Low-latency guitar looper prototype for Android. Built for the Enya Nova Go Sonic use case: USB-C OTG audio in from the guitar, loop/overdub in the app, audio out back to a USB device.
+
+## Version 2 additions
+- Input gain and output volume sliders (0–200%), applied in the native audio callback.
+- Settings are persisted between launches.
+- Bluetooth/HID footswitch support: arm `BT PEDAL` and use a paired media/HID button as TAP.
+- DeathCore UI: black/red metal theme, angular panels, monospace telemetry.
+- `versionCode = 2`, `versionName = 0.2.0`.
 
 ## What it does
 - Native audio engine in C++ using Google Oboe (low latency, full duplex).
@@ -23,7 +30,8 @@ Minimal low-latency guitar looper prototype for Android. Built for the Enya Nova
 - `app/src/main/cpp/LoopBuffer.h` - ring/loop buffer and looper state machine.
 - `app/src/main/cpp/AudioEngine.cpp` - Oboe full-duplex streams, device selection, callback.
 - `app/src/main/cpp/native-lib.cpp` - JNI bridge.
-- `app/src/main/java/com/example/looper/MainActivity.kt` - UI + USB device picker + permissions.
+- `app/src/main/java/com/example/looper/MainActivity.kt` - UI + USB device picker + permissions + gain/volume + Bluetooth pedal handling.
+- `res/drawable/dc_*` and `res/values/themes.xml` - DeathCore visual theme.
 
 ## Build
 Requirements:
@@ -43,11 +51,13 @@ Steps:
 4. Press REC to start the first loop, press again on the downbeat to set loop length and start playback.
 5. Press OVERDUB to add layers, press again to return to PLAY.
 6. UNDO removes/restores the last overdub. STOP pauses, CLEAR resets.
+7. Use `INPUT GAIN` / `OUTPUT VOLUME` sliders to set levels (100% = unity).
+8. Pair a Bluetooth footswitch that acts as a HID keyboard or media button, press `BT PEDAL // OFF` to arm it, then its button becomes TAP. Supported keys: headset hook, media play/pause/next/previous, gamepad A/1, camera, enter, space, F1. A 160 ms debounce prevents double triggers.
 
 ## Next improvements (recommended)
 - Add metronome (sample-accurate click rendered in callback).
 - Add quantized loop end to bars/beats.
-- Add Bluetooth MIDI (MIDI over BLE) mapping for footswitch.
+- Add native MIDI over BLE mapping (current v2 supports Bluetooth HID/media buttons, not BLE MIDI note messages).
 - Add multi-level undo and loop save to WAV.
 - Add latency measurement mode and buffer-size tuning UI.
 - Handle sample-rate/device changes with a proper restart strategy and UI state.

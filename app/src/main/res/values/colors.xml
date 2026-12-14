@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dc_void">#050508</color>
+    <color name="dc_black">#000000</color>
+    <color name="dc_panel">#121218</color>
+    <color name="dc_panel_edge">#5A0E16</color>
+    <color name="dc_blood">#8E0E1E</color>
+    <color name="dc_blood_bright">#FF2A3D</color>
+    <color name="dc_blood_dim">#6E1220</color>
+    <color name="dc_steel">#D6D9DE</color>
+    <color name="dc_dim">#858B95</color>
+</resources>

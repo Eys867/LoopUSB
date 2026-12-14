@@ -1,6 +1,7 @@
 #include "AudioEngine.h"
 #include <android/log.h>
 #include <algorithm>
+#include <cmath>
 #include <vector>
 #include <thread>
 
@@ -165,6 +166,16 @@ void AudioEngine::tapRecordPlayOverdub() { loop_.onTapRecordPlayOverdub(); }
 void AudioEngine::tapStop() { loop_.onStop(); }
 void AudioEngine::tapClear() { loop_.onClear(); }
 void AudioEngine::tapUndoRedo() { loop_.onUndoRedo(); }
+
+void AudioEngine::setInputGain(float gain) {
+    if (!std::isfinite(gain)) gain = 1.0f;
+    inputGain_.store(std::clamp(gain, 0.0f, 4.0f), std::memory_order_relaxed);
+}
+
+void AudioEngine::setOutputVolume(float volume) {
+    if (!std::isfinite(volume)) volume = 1.0f;
+    outputVolume_.store(std::clamp(volume, 0.0f, 2.0f), std::memory_order_relaxed);
+}
 LoopState AudioEngine::state() const { return loop_.state(); }
 int64_t AudioEngine::loopLengthFrames() const { return loop_.loopLengthFrames(); }
 int64_t AudioEngine::playPositionFrames() const { return loop_.playPositionFrames(); }
@@ -176,6 +187,8 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream * /*oboeStr
     auto *out = static_cast<float *>(audioData);
     const int32_t outCh = channelCount_;
     const int32_t inCh = inputChannelCount_;
+    const float inGain = inputGain_.load(std::memory_order_relaxed);
+    const float outVol = outputVolume_.load(std::memory_order_relaxed);
 
     // Ensure scratch is big enough.
     if (numFrames > scratchFrames_) {
@@ -209,11 +222,16 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream * /*oboeStr
                     sample = inputReadScratch_[static_cast<size_t>(i) * inCh + std::min(c, inCh - 1)];
                 }
             }
-            inputScratch_[static_cast<size_t>(i) * outCh + c] = sample;
+            inputScratch_[static_cast<size_t>(i) * outCh + c] = sample * inGain;
         }
     }
 
     loop_.process(inputScratch_.get(), out, numFrames);
+
+    if (outVol != 1.0f) {
+        const size_t total = static_cast<size_t>(numFrames) * static_cast<size_t>(outCh);
+        for (size_t i = 0; i < total; ++i) out[i] *= outVol;
+    }
     return oboe::DataCallbackResult::Continue;
 }
 

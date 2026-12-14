@@ -13,6 +13,10 @@ object NativeBridge {
     external fun nativeStopLoop()
     external fun nativeClear()
     external fun nativeUndoRedo()
+    external fun nativeSetInputGain(gain: Float)
+    external fun nativeSetOutputVolume(volume: Float)
+    external fun nativeGetInputGain(): Float
+    external fun nativeGetOutputVolume(): Float
     external fun nativeGetState(): Int
     external fun nativeGetLoopLengthFrames(): Long
     external fun nativeGetPlayPosFrames(): Long

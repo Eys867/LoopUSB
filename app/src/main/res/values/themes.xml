@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.UsbLooper.DeathCore" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@drawable/dc_background</item>
+        <item name="android:colorForeground">@color/dc_steel</item>
+        <item name="android:textColorPrimary">@color/dc_steel</item>
+        <item name="android:textColorSecondary">@color/dc_dim</item>
+        <item name="colorPrimary">@color/dc_blood_bright</item>
+        <item name="colorOnPrimary">@color/dc_void</item>
+        <item name="colorSecondary">@color/dc_blood</item>
+        <item name="colorOnSurface">@color/dc_steel</item>
+        <item name="colorSurface">@color/dc_panel</item>
+        <item name="android:statusBarColor">@color/dc_void</item>
+        <item name="android:navigationBarColor">@color/dc_void</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

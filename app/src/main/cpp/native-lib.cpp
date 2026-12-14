@@ -53,6 +53,30 @@ Java_com_example_looper_NativeBridge_nativeUndoRedo(JNIEnv*, jobject) {
     if (gEngine) gEngine->tapUndoRedo();
 }
 
+JNIEXPORT void JNICALL
+Java_com_example_looper_NativeBridge_nativeSetInputGain(JNIEnv*, jobject, jfloat gain) {
+    if (!gEngine) gEngine = std::make_unique<AudioEngine>();
+    gEngine->setInputGain(gain);
+}
+
+JNIEXPORT void JNICALL
+Java_com_example_looper_NativeBridge_nativeSetOutputVolume(JNIEnv*, jobject, jfloat volume) {
+    if (!gEngine) gEngine = std::make_unique<AudioEngine>();
+    gEngine->setOutputVolume(volume);
+}
+
+JNIEXPORT jfloat JNICALL
+Java_com_example_looper_NativeBridge_nativeGetInputGain(JNIEnv*, jobject) {
+    if (!gEngine) return 1.0f;
+    return gEngine->inputGain();
+}
+
+JNIEXPORT jfloat JNICALL
+Java_com_example_looper_NativeBridge_nativeGetOutputVolume(JNIEnv*, jobject) {
+    if (!gEngine) return 1.0f;
+    return gEngine->outputVolume();
+}
+
 JNIEXPORT jint JNICALL
 Java_com_example_looper_NativeBridge_nativeGetState(JNIEnv*, jobject) {
     if (!gEngine) return 0;

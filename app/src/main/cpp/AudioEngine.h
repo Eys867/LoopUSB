@@ -22,6 +22,11 @@ public:
     void tapClear();
     void tapUndoRedo();
 
+    void setInputGain(float gain);
+    void setOutputVolume(float volume);
+    float inputGain() const { return inputGain_.load(std::memory_order_relaxed); }
+    float outputVolume() const { return outputVolume_.load(std::memory_order_relaxed); }
+
     LoopState state() const;
     int64_t loopLengthFrames() const;
     int64_t playPositionFrames() const;
@@ -53,4 +58,6 @@ private:
 
     std::atomic<int32_t> requestedInputDevice_{oboe::kUnspecified};
     std::atomic<int32_t> requestedOutputDevice_{oboe::kUnspecified};
+    std::atomic<float> inputGain_{1.0f};
+    std::atomic<float> outputVolume_{1.0f};
 };

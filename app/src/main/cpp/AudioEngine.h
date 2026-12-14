@@ -39,8 +39,8 @@ private:
     void closeStreams();
 
     std::mutex lock_;
-    oboe::AudioStream* inputStream_ = nullptr;  // raw pointer; closed+deleted manually
-    oboe::AudioStream* outputStream_ = nullptr;
+    std::shared_ptr<oboe::AudioStream> inputStream_;
+    std::shared_ptr<oboe::AudioStream> outputStream_;
     std::unique_ptr<float[]> inputScratch_;      // converted to loop/output channel count
     std::unique_ptr<float[]> inputReadScratch_;  // raw input as read from input stream
     int32_t scratchFrames_ = 0;

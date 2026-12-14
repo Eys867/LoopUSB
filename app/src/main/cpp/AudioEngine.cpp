@@ -53,13 +53,13 @@ bool AudioEngine::openStreams(int32_t inputDeviceId, int32_t outputDeviceId) {
         outBuilder.setDeviceId(outputDeviceId);
     }
 
-    oboe::Result r = outBuilder.openStream(&outputStream_);
+    oboe::Result r = outBuilder.openStream(outputStream_);
     if (r != oboe::Result::OK || outputStream_ == nullptr) {
         LOGE("Failed to open output stream: %s", oboe::convertToText(r));
         // Fallback to shared mode.
         oboe::AudioStreamBuilder fallback = outBuilder;
         fallback.setSharingMode(oboe::SharingMode::Shared);
-        r = fallback.openStream(&outputStream_);
+        r = fallback.openStream(outputStream_);
         if (r != oboe::Result::OK || outputStream_ == nullptr) {
             LOGE("Failed to open output stream (shared fallback): %s", oboe::convertToText(r));
             return false;
@@ -90,13 +90,13 @@ bool AudioEngine::openStreams(int32_t inputDeviceId, int32_t outputDeviceId) {
         inBuilder.setDeviceId(inputDeviceId);
     }
 
-    r = inBuilder.openStream(&inputStream_);
+    r = inBuilder.openStream(inputStream_);
     if (r != oboe::Result::OK || inputStream_ == nullptr) {
         LOGE("Failed to open input stream: %s", oboe::convertToText(r));
         // Try shared as fallback.
         oboe::AudioStreamBuilder fb = inBuilder;
         fb.setSharingMode(oboe::SharingMode::Shared);
-        r = fb.openStream(&inputStream_);
+        r = fb.openStream(inputStream_);
         if (r != oboe::Result::OK || inputStream_ == nullptr) {
             LOGE("Failed to open input stream (shared fallback): %s", oboe::convertToText(r));
             closeStreams();
@@ -113,7 +113,7 @@ bool AudioEngine::openStreams(int32_t inputDeviceId, int32_t outputDeviceId) {
     inputScratch_ = std::make_unique<float[]>(static_cast<size_t>(capacity) * channelCount_);
 
     // Set buffer sizes for low latency.
-    auto setBuf = [](oboe::AudioStream* s, int32_t frames) {
+    auto setBuf = [](const std::shared_ptr<oboe::AudioStream>& s, int32_t frames) {
         if (!s) return;
         auto res = s->setBufferSizeInFrames(frames);
         if (!res) {
@@ -149,14 +149,12 @@ void AudioEngine::closeStreams() {
     if (outputStream_) {
         outputStream_->requestStop();
         outputStream_->close();
-        delete outputStream_;
-        outputStream_ = nullptr;
+        outputStream_.reset();
     }
     if (inputStream_) {
         inputStream_->requestStop();
         inputStream_->close();
-        delete inputStream_;
-        inputStream_ = nullptr;
+        inputStream_.reset();
     }
     inputScratch_.reset();
     inputReadScratch_.reset();

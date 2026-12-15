@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <oboe/Oboe.h>
 #include <memory>
 #include <mutex>

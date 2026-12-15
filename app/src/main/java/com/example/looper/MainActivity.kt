@@ -1,4 +1,4 @@
-﻿package com.example.looper
+package com.example.looper
 
 import android.Manifest
 import android.content.Context
@@ -140,7 +140,7 @@ class MainActivity : AppCompatActivity() {
         btPedalEnabled = prefs.getBoolean(PREF_BT_PEDAL, false)
         selectedTrack = prefs.getInt(PREF_SELECTED_TRACK, 0).coerceIn(0, 3)
         val outputMuted = prefs.getBoolean(PREF_OUTPUT_MUTED, false)
-        val inputMonitor = prefs.getBoolean(PREF_INPUT_MONITOR, false)
+        val inputMonitor = prefs.getBoolean(PREF_INPUT_MONITOR, true)
 
         inputGainKnob.progress = (inputGain * 100f).toInt().coerceIn(0, 200)
         outputVolumeKnob.progress = (outputVolume * 100f).toInt().coerceIn(0, 200)
@@ -351,7 +351,7 @@ class MainActivity : AppCompatActivity() {
             NativeBridge.nativeSetInputMonitor(false)
         } else {
             // Restore user preference on safe routes.
-            NativeBridge.nativeSetInputMonitor(prefs.getBoolean(PREF_INPUT_MONITOR, false))
+            NativeBridge.nativeSetInputMonitor(prefs.getBoolean(PREF_INPUT_MONITOR, true))
         }
 
         val ok = NativeBridge.nativeStart(inDev, outDev, sampleRate, burst)
@@ -580,5 +580,6 @@ class MainActivity : AppCompatActivity() {
         private const val PREF_INPUT_MONITOR = "input_monitor"
     }
 }
+
 
 

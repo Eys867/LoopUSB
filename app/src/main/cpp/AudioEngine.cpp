@@ -1,4 +1,4 @@
-﻿#include "AudioEngine.h"
+#include "AudioEngine.h"
 #include <android/log.h>
 #include <algorithm>
 #include <cmath>

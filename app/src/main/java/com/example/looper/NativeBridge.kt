@@ -1,4 +1,4 @@
-﻿package com.example.looper
+package com.example.looper
 
 object NativeBridge {
     init {

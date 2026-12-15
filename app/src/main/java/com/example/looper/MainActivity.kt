@@ -1,4 +1,4 @@
-package com.example.looper
+﻿package com.example.looper
 
 import android.Manifest
 import android.content.Context
@@ -27,21 +27,32 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: SharedPreferences
     private lateinit var mediaSession: MediaSessionCompat
-
     private lateinit var audioManager: AudioManager
+
     private lateinit var statusText: TextView
     private lateinit var timingText: TextView
     private lateinit var inputSpinner: Spinner
     private lateinit var outputSpinner: Spinner
     private lateinit var btnRestart: Button
-    private lateinit var btnTap: Button
-    private lateinit var btnStop: Button
-    private lateinit var btnUndo: Button
-    private lateinit var btnClear: Button
+
     private lateinit var inputGainKnob: KnobView
     private lateinit var inputGainValue: TextView
     private lateinit var outputVolumeKnob: KnobView
     private lateinit var outputVolumeValue: TextView
+
+    private lateinit var btnOutputMute: Button
+    private lateinit var btnInputMonitor: Button
+
+    private lateinit var trackButtons: List<Button>
+    private lateinit var trackStatusText: TextView
+    private lateinit var btnTrackRecord: Button
+    private lateinit var btnTrackLoop: Button
+    private lateinit var btnTrackClear: Button
+    private lateinit var btnTrackTrim: Button
+    private lateinit var btnTrackMute: Button
+    private lateinit var btnTrackSolo: Button
+    private lateinit var btnStopAll: Button
+
     private lateinit var btnBt: Button
     private lateinit var btStatusText: TextView
 
@@ -49,12 +60,13 @@ class MainActivity : AppCompatActivity() {
     private var outputDevices: List<AudioDeviceInfo> = emptyList()
     private var btPedalEnabled = false
     private var lastPedalMs = 0L
+    private var selectedTrack = 0
 
     private val uiHandler = Handler(Looper.getMainLooper())
     private val uiTicker = object : Runnable {
         override fun run() {
             updateUi()
-            uiHandler.postDelayed(this, 50)
+            uiHandler.postDelayed(this, 60)
         }
     }
 
@@ -86,7 +98,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        prefs = getSharedPreferences("looper_v2", MODE_PRIVATE)
+        prefs = getSharedPreferences("looper_v4", MODE_PRIVATE)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
         statusText = findViewById(R.id.statusText)
@@ -94,14 +106,30 @@ class MainActivity : AppCompatActivity() {
         inputSpinner = findViewById(R.id.inputSpinner)
         outputSpinner = findViewById(R.id.outputSpinner)
         btnRestart = findViewById(R.id.btnRestart)
-        btnTap = findViewById(R.id.btnTap)
-        btnStop = findViewById(R.id.btnStop)
-        btnUndo = findViewById(R.id.btnUndo)
-        btnClear = findViewById(R.id.btnClear)
+
         inputGainKnob = findViewById(R.id.inputGainKnob)
         inputGainValue = findViewById(R.id.inputGainValue)
         outputVolumeKnob = findViewById(R.id.outputVolumeKnob)
         outputVolumeValue = findViewById(R.id.outputVolumeValue)
+
+        btnOutputMute = findViewById(R.id.btnOutputMute)
+        btnInputMonitor = findViewById(R.id.btnInputMonitor)
+
+        trackButtons = listOf(
+            findViewById(R.id.track1Btn),
+            findViewById(R.id.track2Btn),
+            findViewById(R.id.track3Btn),
+            findViewById(R.id.track4Btn)
+        )
+        trackStatusText = findViewById(R.id.trackStatusText)
+        btnTrackRecord = findViewById(R.id.btnTrackRecord)
+        btnTrackLoop = findViewById(R.id.btnTrackLoop)
+        btnTrackClear = findViewById(R.id.btnTrackClear)
+        btnTrackTrim = findViewById(R.id.btnTrackTrim)
+        btnTrackMute = findViewById(R.id.btnTrackMute)
+        btnTrackSolo = findViewById(R.id.btnTrackSolo)
+        btnStopAll = findViewById(R.id.btnStopAll)
+
         btnBt = findViewById(R.id.btnBt)
         btStatusText = findViewById(R.id.btStatusText)
 
@@ -110,6 +138,9 @@ class MainActivity : AppCompatActivity() {
         val inputGain = prefs.getFloat(PREF_INPUT_GAIN, 1f)
         val outputVolume = prefs.getFloat(PREF_OUTPUT_VOLUME, 1f)
         btPedalEnabled = prefs.getBoolean(PREF_BT_PEDAL, false)
+        selectedTrack = prefs.getInt(PREF_SELECTED_TRACK, 0).coerceIn(0, 3)
+        val outputMuted = prefs.getBoolean(PREF_OUTPUT_MUTED, false)
+        val inputMonitor = prefs.getBoolean(PREF_INPUT_MONITOR, false)
 
         inputGainKnob.progress = (inputGain * 100f).toInt().coerceIn(0, 200)
         outputVolumeKnob.progress = (outputVolume * 100f).toInt().coerceIn(0, 200)
@@ -117,10 +148,15 @@ class MainActivity : AppCompatActivity() {
         outputVolumeValue.text = "${outputVolumeKnob.progress}%"
         NativeBridge.nativeSetInputGain(inputGain)
         NativeBridge.nativeSetOutputVolume(outputVolume)
+        NativeBridge.nativeSetOutputMuted(outputMuted)
+        NativeBridge.nativeSetInputMonitor(inputMonitor)
+        NativeBridge.nativeSelectTrack(selectedTrack)
 
-        mediaSession = MediaSessionCompat(this, "UsbLooperV2").apply {
-            setFlags(MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or
-                MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS)
+        mediaSession = MediaSessionCompat(this, "UsbLooperV4").apply {
+            setFlags(
+                MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or
+                    MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS
+            )
             setCallback(object : MediaSessionCompat.Callback() {
                 override fun onMediaButtonEvent(mediaButtonEvent: Intent): Boolean {
                     val key = IntentCompat.getParcelableExtra(
@@ -140,12 +176,7 @@ class MainActivity : AppCompatActivity() {
         setupControls()
         updateBtUi()
         refreshDevices()
-
-        btnTap.setOnClickListener { NativeBridge.nativeTap() }
-        btnStop.setOnClickListener { NativeBridge.nativeStopLoop() }
-        btnUndo.setOnClickListener { NativeBridge.nativeUndoRedo() }
-        btnClear.setOnClickListener { NativeBridge.nativeClear() }
-        btnRestart.setOnClickListener { startEngineWithSelection() }
+        updateUi()
     }
 
     private fun setupControls() {
@@ -163,9 +194,63 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putFloat(PREF_OUTPUT_VOLUME, volume).apply()
         }
 
+        btnOutputMute.setOnClickListener {
+            val newMuted = !NativeBridge.nativeIsOutputMuted()
+            NativeBridge.nativeSetOutputMuted(newMuted)
+            prefs.edit().putBoolean(PREF_OUTPUT_MUTED, newMuted).apply()
+            updateUi()
+        }
+
+        btnInputMonitor.setOnClickListener {
+            val newMon = !NativeBridge.nativeIsInputMonitorEnabled()
+            NativeBridge.nativeSetInputMonitor(newMon)
+            prefs.edit().putBoolean(PREF_INPUT_MONITOR, newMon).apply()
+            updateUi()
+        }
+
+        trackButtons.forEachIndexed { index, button ->
+            button.setOnClickListener {
+                selectedTrack = index
+                NativeBridge.nativeSelectTrack(index)
+                prefs.edit().putInt(PREF_SELECTED_TRACK, index).apply()
+                updateUi()
+            }
+        }
+
+        btnTrackRecord.setOnClickListener {
+            NativeBridge.nativeToggleRecord(selectedTrack)
+            updateUi()
+        }
+        btnTrackLoop.setOnClickListener {
+            NativeBridge.nativeToggleLoop(selectedTrack)
+            updateUi()
+        }
+        btnTrackClear.setOnClickListener {
+            NativeBridge.nativeClearTrack(selectedTrack)
+            updateUi()
+        }
+        btnTrackTrim.setOnClickListener {
+            NativeBridge.nativeTrimTrack(selectedTrack)
+            updateUi()
+        }
+        btnTrackMute.setOnClickListener {
+            NativeBridge.nativeToggleMute(selectedTrack)
+            updateUi()
+        }
+        btnTrackSolo.setOnClickListener {
+            NativeBridge.nativeToggleSolo(selectedTrack)
+            updateUi()
+        }
+        btnStopAll.setOnClickListener {
+            NativeBridge.nativeStopAll()
+            updateUi()
+        }
+
+        btnRestart.setOnClickListener { startEngineWithSelection() }
+
         btnBt.setOnClickListener {
             btPedalEnabled = !btPedalEnabled
-            mediaSession.setActive(btPedalEnabled)
+            mediaSession.isActive = btPedalEnabled
             prefs.edit().putBoolean(PREF_BT_PEDAL, btPedalEnabled).apply()
             updateBtUi()
         }
@@ -173,17 +258,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateBtUi() {
         btnBt.text = if (btPedalEnabled) "BT PEDAL // ARMED" else "BT PEDAL // OFF"
-        btnBt.setBackgroundResource(
-            if (btPedalEnabled) R.drawable.dc_button else R.drawable.dc_button_secondary
-        )
-        btnBt.setTextColor(
-            ContextCompat.getColor(
-                this,
-                if (btPedalEnabled) R.color.dc_void else R.color.dc_steel
-            )
-        )
+        styleButton(btnBt, primary = btPedalEnabled)
         btStatusText.text = if (btPedalEnabled) {
-            "ARMED // waiting for HID or media key"
+            "ARMED // pedal toggles REC on selected track"
         } else {
             "Disabled"
         }
@@ -198,9 +275,9 @@ class MainActivity : AppCompatActivity() {
     private fun handlePedalKey(keyCode: Int, source: String): Boolean {
         if (!btPedalEnabled || keyCode !in pedalKeys) return false
         val now = SystemClock.elapsedRealtime()
-        if (now - lastPedalMs < 160) return true
+        if (now - lastPedalMs < 180) return true
         lastPedalMs = now
-        NativeBridge.nativeTap()
+        NativeBridge.nativeToggleRecord(selectedTrack)
         btStatusText.text = "$source TRIGGER // ${KeyEvent.keyCodeToString(keyCode)}"
         updateUi()
         return true
@@ -216,7 +293,7 @@ class MainActivity : AppCompatActivity() {
         audioManager.registerAudioDeviceCallback(deviceCallback, null)
         refreshDevices()
         ensurePermissionAndStart()
-        mediaSession.setActive(btPedalEnabled)
+        mediaSession.isActive = btPedalEnabled
         uiHandler.post(uiTicker)
     }
 
@@ -224,7 +301,7 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         uiHandler.removeCallbacks(uiTicker)
         audioManager.unregisterAudioDeviceCallback(deviceCallback)
-        mediaSession.setActive(false)
+        mediaSession.isActive = false
         NativeBridge.nativeStop()
     }
 
@@ -265,8 +342,25 @@ class MainActivity : AppCompatActivity() {
         val outDev = selectedOutputId()
         val sampleRate = preferredSampleRate(outDev)
         val burst = 192
+
+        // Feedback safety: if using built-in mic + built-in speaker, keep input monitor off by default.
+        val inInfo = inputDevices.firstOrNull { it.id == inDev }
+        val outInfo = outputDevices.firstOrNull { it.id == outDev }
+        val risky = isBuiltInMic(inInfo) && isBuiltInSpeaker(outInfo)
+        if (risky && NativeBridge.nativeIsInputMonitorEnabled()) {
+            NativeBridge.nativeSetInputMonitor(false)
+            prefs.edit().putBoolean(PREF_INPUT_MONITOR, false).apply()
+        }
+
         val ok = NativeBridge.nativeStart(inDev, outDev, sampleRate, burst)
         statusText.text = if (ok) "ENGINE RUNNING" else "ENGINE START FAILED"
+        if (risky) {
+            btStatusText.text = if (btPedalEnabled) {
+                "ARMED // pedal toggles REC on selected track (feedback-safe mode)"
+            } else {
+                "Feedback-safe: mic+speaker route detected, IN MON forced OFF"
+            }
+        }
         updateUi()
     }
 
@@ -300,28 +394,117 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateUi() {
-        val state = LoopState.from(NativeBridge.nativeGetState())
         val sr = NativeBridge.nativeGetSampleRate().coerceAtLeast(1)
-        val lenFrames = NativeBridge.nativeGetLoopLengthFrames()
+        val masterLen = NativeBridge.nativeGetMasterLengthFrames()
         val posFrames = NativeBridge.nativeGetPlayPosFrames()
-        val lenSec = lenFrames.toDouble() / sr
+        val masterSec = masterLen.toDouble() / sr
         val posSec = posFrames.toDouble() / sr
 
-        btnTap.text = when (state) {
-            LoopState.EMPTY, LoopState.STOPPED -> if (lenFrames == 0L) "REC" else "PLAY"
-            LoopState.RECORDING -> "PLAY / SET LENGTH"
-            LoopState.PLAYING -> "OVERDUB"
-            LoopState.OVERDUBBING -> "PLAY"
-        }
+        val selectedState = TrackState.from(NativeBridge.nativeGetTrackState(selectedTrack))
+        val selectedLoop = NativeBridge.nativeIsTrackLoopEnabled(selectedTrack)
+        val selectedMuted = NativeBridge.nativeIsTrackMuted(selectedTrack)
+        val selectedSolo = NativeBridge.nativeIsTrackSolo(selectedTrack)
+        val selectedHas = NativeBridge.nativeTrackHasContent(selectedTrack)
 
         statusText.text =
-            "STATE ${state.name} | SR $sr | IN ${selectedDeviceLabel(inputSpinner, inputDevices)} | OUT ${selectedDeviceLabel(outputSpinner, outputDevices)}"
-        timingText.text = if (lenFrames > 0) {
-            "LOOP ${"%.2f".format(lenSec)}s  POS ${"%.2f".format(posSec)}s  GAIN ${inputGainKnob.progress}%  VOL ${outputVolumeKnob.progress}%"
+            "ENGINE // SR $sr | IN ${selectedDeviceLabel(inputSpinner, inputDevices)} | OUT ${selectedDeviceLabel(outputSpinner, outputDevices)}"
+        timingText.text = if (masterLen > 0) {
+            "MASTER ${"%.2f".format(masterSec)}s  POS ${"%.2f".format(posSec)}s  GAIN ${inputGainKnob.progress}%  VOL ${outputVolumeKnob.progress}%"
         } else {
-            "LOOP NOT SET // FIRST REC DEFINES LENGTH"
+            "MASTER LOOP NOT SET // FIRST REC DEFINES LENGTH  GAIN ${inputGainKnob.progress}%  VOL ${outputVolumeKnob.progress}%"
         }
-        btnUndo.text = if (NativeBridge.nativeHasUndo()) "UNDO" else "REDO/UNDO"
+
+        trackStatusText.text =
+            "SELECTED: T${selectedTrack + 1} | ${selectedState.name} | LOOP ${if (selectedLoop) "ON" else "OFF"} | MUTE ${if (selectedMuted) "ON" else "OFF"} | SOLO ${if (selectedSolo) "ON" else "OFF"} | ${if (selectedHas) "HAS AUDIO" else "EMPTY"}"
+
+        trackButtons.forEachIndexed { i, btn ->
+            val st = TrackState.from(NativeBridge.nativeGetTrackState(i))
+            val has = NativeBridge.nativeTrackHasContent(i)
+            val m = NativeBridge.nativeIsTrackMuted(i)
+            val s = NativeBridge.nativeIsTrackSolo(i)
+            val l = NativeBridge.nativeIsTrackLoopEnabled(i)
+            val flags = buildString {
+                if (m) append("M")
+                if (s) append("S")
+                if (!l) append("L-")
+            }
+            val stateLabel = when (st) {
+                TrackState.EMPTY -> "EMPTY"
+                TrackState.RECORDING -> "REC"
+                TrackState.PLAYING -> "PLAY"
+                TrackState.STOPPED -> "STOP"
+            }
+            btn.text = "T${i + 1}\n$stateLabel${if (flags.isNotEmpty()) " $flags" else ""}${if (has && st == TrackState.EMPTY) " *" else ""}"
+            styleButton(btn, primary = i == selectedTrack)
+        }
+
+        btnTrackRecord.text = when (selectedState) {
+            TrackState.RECORDING -> "STOP REC"
+            TrackState.EMPTY -> "REC"
+            TrackState.PLAYING -> "OVERDUB"
+            TrackState.STOPPED -> "REC"
+        }
+        styleButton(btnTrackRecord, primary = selectedState != TrackState.RECORDING)
+
+        btnTrackLoop.text = "LOOP: ${if (selectedLoop) "ON" else "OFF"}"
+        styleButton(btnTrackLoop, primary = selectedLoop)
+
+        btnTrackMute.text = if (selectedMuted) "MUTE: ON" else "MUTE"
+        styleButton(btnTrackMute, primary = !selectedMuted)
+
+        btnTrackSolo.text = if (selectedSolo) "SOLO: ON" else "SOLO"
+        styleButton(btnTrackSolo, primary = selectedSolo)
+
+        styleButton(btnTrackClear, primary = false)
+        styleButton(btnTrackTrim, primary = false)
+        styleButton(btnStopAll, primary = false)
+
+        val outMuted = NativeBridge.nativeIsOutputMuted()
+        btnOutputMute.text = if (outMuted) "OUT MUTE: ON" else "OUT MUTE: OFF"
+        styleButton(btnOutputMute, primary = !outMuted)
+
+        val inMon = NativeBridge.nativeIsInputMonitorEnabled()
+        btnInputMonitor.text = if (inMon) "IN MON: ON" else "IN MON: OFF"
+        styleButton(btnInputMonitor, primary = inMon)
+
+        // Extra warning when monitoring on risky route.
+        val inInfo = selectedInputDevice()
+        val outInfo = selectedOutputDevice()
+        if (inMon && isBuiltInMic(inInfo) && isBuiltInSpeaker(outInfo)) {
+            btStatusText.text = "WARNING: IN MON + MIC->SPEAKER may cause feedback"
+            btStatusText.setTextColor(ContextCompat.getColor(this, R.color.dc_blood_bright))
+        } else {
+            updateBtStatusOnly()
+        }
+    }
+
+    private fun updateBtStatusOnly() {
+        btStatusText.text = if (btPedalEnabled) {
+            "ARMED // pedal toggles REC on selected track"
+        } else {
+            "Disabled"
+        }
+        btStatusText.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (btPedalEnabled) R.color.dc_blood_bright else R.color.dc_dim
+            )
+        )
+    }
+
+    private fun styleButton(button: Button, primary: Boolean) {
+        button.setBackgroundResource(if (primary) R.drawable.dc_button else R.drawable.dc_button_secondary)
+        button.setTextColor(ContextCompat.getColor(this, if (primary) R.color.dc_void else R.color.dc_steel))
+    }
+
+    private fun selectedInputDevice(): AudioDeviceInfo? {
+        val pos = inputSpinner.selectedItemPosition
+        return if (pos <= 0) inputDevices.firstOrNull { isUsb(it) } ?: inputDevices.firstOrNull() else inputDevices.getOrNull(pos - 1)
+    }
+
+    private fun selectedOutputDevice(): AudioDeviceInfo? {
+        val pos = outputSpinner.selectedItemPosition
+        return if (pos <= 0) outputDevices.firstOrNull { isUsb(it) } ?: outputDevices.firstOrNull() else outputDevices.getOrNull(pos - 1)
     }
 
     private fun selectedDeviceLabel(spinner: Spinner, list: List<AudioDeviceInfo>): String {
@@ -329,13 +512,24 @@ class MainActivity : AppCompatActivity() {
         return if (pos <= 0) "AUTO" else describeDevice(list[pos - 1])
     }
 
-    private fun isUsb(dev: AudioDeviceInfo): Boolean {
+    private fun isUsb(dev: AudioDeviceInfo?): Boolean {
+        if (dev == null) return false
         return when (dev.type) {
             AudioDeviceInfo.TYPE_USB_DEVICE,
             AudioDeviceInfo.TYPE_USB_HEADSET,
             AudioDeviceInfo.TYPE_USB_ACCESSORY -> true
             else -> false
         }
+    }
+
+    private fun isBuiltInMic(dev: AudioDeviceInfo?): Boolean {
+        if (dev == null) return false
+        return dev.type == AudioDeviceInfo.TYPE_BUILTIN_MIC
+    }
+
+    private fun isBuiltInSpeaker(dev: AudioDeviceInfo?): Boolean {
+        if (dev == null) return false
+        return dev.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
     }
 
     private fun isRelevantInput(dev: AudioDeviceInfo): Boolean = when (dev.type) {
@@ -382,5 +576,8 @@ class MainActivity : AppCompatActivity() {
         private const val PREF_INPUT_GAIN = "input_gain"
         private const val PREF_OUTPUT_VOLUME = "output_volume"
         private const val PREF_BT_PEDAL = "bt_pedal"
+        private const val PREF_SELECTED_TRACK = "selected_track"
+        private const val PREF_OUTPUT_MUTED = "output_muted"
+        private const val PREF_INPUT_MONITOR = "input_monitor"
     }
 }

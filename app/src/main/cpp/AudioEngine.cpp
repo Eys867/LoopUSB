@@ -1,8 +1,7 @@
-#include "AudioEngine.h"
+﻿#include "AudioEngine.h"
 #include <android/log.h>
 #include <algorithm>
 #include <cmath>
-#include <vector>
 #include <thread>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "UsbLooper", __VA_ARGS__)
@@ -57,7 +56,6 @@ bool AudioEngine::openStreams(int32_t inputDeviceId, int32_t outputDeviceId) {
     oboe::Result r = outBuilder.openStream(outputStream_);
     if (r != oboe::Result::OK || outputStream_ == nullptr) {
         LOGE("Failed to open output stream: %s", oboe::convertToText(r));
-        // Fallback to shared mode.
         oboe::AudioStreamBuilder fallback = outBuilder;
         fallback.setSharingMode(oboe::SharingMode::Shared);
         r = fallback.openStream(outputStream_);
@@ -67,16 +65,14 @@ bool AudioEngine::openStreams(int32_t inputDeviceId, int32_t outputDeviceId) {
         }
     }
 
-    // Adopt actual output config.
     sampleRate_ = outputStream_->getSampleRate();
     channelCount_ = outputStream_->getChannelCount();
     int32_t burst = outputStream_->getFramesPerBurst();
     if (burst > 0) framesPerBurst_ = burst;
 
-    // Configure loop buffer for 10 minutes max (enough for practice).
-    loop_.configure(sampleRate_, channelCount_, 10 * 60);
+    // 4 tracks * 10 minutes max each.
+    looper_.configure(sampleRate_, channelCount_, 10 * 60);
 
-    // Input stream. Prefer same device/sample rate/channels as output.
     oboe::AudioStreamBuilder inBuilder;
     inBuilder.setDirection(oboe::Direction::Input)
             ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
@@ -84,7 +80,7 @@ bool AudioEngine::openStreams(int32_t inputDeviceId, int32_t outputDeviceId) {
             ->setFormat(oboe::AudioFormat::Float)
             ->setChannelCount(channelCount_)
             ->setSampleRate(sampleRate_)
-            ->setInputPreset(oboe::InputPreset::VoiceRecognition) // tends to be less processed than MIC on some devices
+            ->setInputPreset(oboe::InputPreset::VoiceRecognition)
             ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium);
 
     if (inputDeviceId != oboe::kUnspecified) {
@@ -94,7 +90,6 @@ bool AudioEngine::openStreams(int32_t inputDeviceId, int32_t outputDeviceId) {
     r = inBuilder.openStream(inputStream_);
     if (r != oboe::Result::OK || inputStream_ == nullptr) {
         LOGE("Failed to open input stream: %s", oboe::convertToText(r));
-        // Try shared as fallback.
         oboe::AudioStreamBuilder fb = inBuilder;
         fb.setSharingMode(oboe::SharingMode::Shared);
         r = fb.openStream(inputStream_);
@@ -107,13 +102,11 @@ bool AudioEngine::openStreams(int32_t inputDeviceId, int32_t outputDeviceId) {
 
     inputChannelCount_ = inputStream_->getChannelCount();
 
-    // Size scratch buffers.
     int32_t capacity = std::max(framesPerBurst_ * 4, 1024);
     scratchFrames_ = capacity;
-    inputReadScratch_ = std::make_unique<float[]>(static_cast<size_t>(capacity) * inputChannelCount_);
-    inputScratch_ = std::make_unique<float[]>(static_cast<size_t>(capacity) * channelCount_);
+    inputReadScratch_ = std::make_unique<float[]>((size_t)capacity * (size_t)inputChannelCount_);
+    inputScratch_ = std::make_unique<float[]>((size_t)capacity * (size_t)channelCount_);
 
-    // Set buffer sizes for low latency.
     auto setBuf = [](const std::shared_ptr<oboe::AudioStream>& s, int32_t frames) {
         if (!s) return;
         auto res = s->setBufferSizeInFrames(frames);
@@ -123,7 +116,6 @@ bool AudioEngine::openStreams(int32_t inputDeviceId, int32_t outputDeviceId) {
             LOGI("Buffer size set to %d", res.value());
         }
     };
-    // Use 2 bursts as a reasonable low-latency starting point.
     setBuf(outputStream_, framesPerBurst_ * 2);
     setBuf(inputStream_, framesPerBurst_ * 2);
 
@@ -140,8 +132,8 @@ bool AudioEngine::openStreams(int32_t inputDeviceId, int32_t outputDeviceId) {
         return false;
     }
 
-    LOGI("Audio started. sr=%d ch=%d burst=%d inDev=%d outDev=%d",
-         sampleRate_.load(), channelCount_.load(), framesPerBurst_.load(),
+    LOGI("Audio started. sr=%d ch=%d inCh=%d burst=%d inDev=%d outDev=%d",
+         sampleRate_.load(), channelCount_.load(), inputChannelCount_.load(), framesPerBurst_.load(),
          inputStream_->getDeviceId(), outputStream_->getDeviceId());
     return true;
 }
@@ -162,10 +154,14 @@ void AudioEngine::closeStreams() {
     scratchFrames_ = 0;
 }
 
-void AudioEngine::tapRecordPlayOverdub() { loop_.onTapRecordPlayOverdub(); }
-void AudioEngine::tapStop() { loop_.onStop(); }
-void AudioEngine::tapClear() { loop_.onClear(); }
-void AudioEngine::tapUndoRedo() { loop_.onUndoRedo(); }
+void AudioEngine::selectTrack(int index) { looper_.selectTrack(index); }
+void AudioEngine::toggleRecord(int index) { looper_.toggleRecord(index); }
+void AudioEngine::toggleLoop(int index) { looper_.toggleLoop(index); }
+void AudioEngine::clearTrack(int index) { looper_.clearTrack(index); }
+void AudioEngine::trimTrack(int index) { looper_.trimTrack(index); }
+void AudioEngine::toggleMute(int index) { looper_.toggleMute(index); }
+void AudioEngine::toggleSolo(int index) { looper_.toggleSolo(index); }
+void AudioEngine::stopAll() { looper_.stopAll(); }
 
 void AudioEngine::setInputGain(float gain) {
     if (!std::isfinite(gain)) gain = 1.0f;
@@ -176,10 +172,14 @@ void AudioEngine::setOutputVolume(float volume) {
     if (!std::isfinite(volume)) volume = 1.0f;
     outputVolume_.store(std::clamp(volume, 0.0f, 2.0f), std::memory_order_relaxed);
 }
-LoopState AudioEngine::state() const { return loop_.state(); }
-int64_t AudioEngine::loopLengthFrames() const { return loop_.loopLengthFrames(); }
-int64_t AudioEngine::playPositionFrames() const { return loop_.playPositionFrames(); }
-bool AudioEngine::hasUndo() const { return loop_.hasUndo(); }
+
+void AudioEngine::setOutputMuted(bool muted) {
+    looper_.setOutputMuted(muted);
+}
+
+void AudioEngine::setInputMonitorEnabled(bool enabled) {
+    looper_.setInputMonitor(enabled);
+}
 
 oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream * /*oboeStream*/,
                                                    void *audioData,
@@ -190,46 +190,42 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream * /*oboeStr
     const float inGain = inputGain_.load(std::memory_order_relaxed);
     const float outVol = outputVolume_.load(std::memory_order_relaxed);
 
-    // Ensure scratch is big enough.
     if (numFrames > scratchFrames_) {
-        std::fill(out, out + static_cast<size_t>(numFrames) * outCh, 0.0f);
+        std::fill(out, out + static_cast<size_t>(numFrames) * (size_t)outCh, 0.0f);
         return oboe::DataCallbackResult::Continue;
     }
 
-    // Read input (non-blocking). If not enough frames, we still run the looper with what we have.
     int32_t framesRead = 0;
     if (inputStream_) {
-        auto res = inputStream_->read(inputReadScratch_.get(), numFrames, 0 /*timeout ns*/);
+        auto res = inputStream_->read(inputReadScratch_.get(), numFrames, 0);
         if (res) {
             framesRead = res.value();
             if (framesRead < 0) framesRead = 0;
-        } else {
-            framesRead = 0;
         }
     }
 
-    // Convert input to output channel count and zero-fill missing frames.
     for (int32_t i = 0; i < numFrames; ++i) {
         for (int32_t c = 0; c < outCh; ++c) {
             float sample = 0.0f;
             if (i < framesRead) {
                 if (inCh == outCh) {
-                    sample = inputReadScratch_[static_cast<size_t>(i) * inCh + c];
+                    sample = inputReadScratch_[(size_t)i * (size_t)inCh + (size_t)c];
                 } else if (inCh == 1) {
-                    sample = inputReadScratch_[static_cast<size_t>(i) * inCh];
+                    sample = inputReadScratch_[(size_t)i * (size_t)inCh];
                 } else {
-                    // Downmix: take first channel for simplicity.
-                    sample = inputReadScratch_[static_cast<size_t>(i) * inCh + std::min(c, inCh - 1)];
+                    sample = inputReadScratch_[(size_t)i * (size_t)inCh + (size_t)std::min(c, inCh - 1)];
                 }
             }
-            inputScratch_[static_cast<size_t>(i) * outCh + c] = sample * inGain;
+            // IMPORTANT: when no input frames were read, sample stays 0.0f.
+            // This avoids feeding stale garbage into the looper/output.
+            inputScratch_[(size_t)i * (size_t)outCh + (size_t)c] = sample * inGain;
         }
     }
 
-    loop_.process(inputScratch_.get(), out, numFrames);
+    looper_.process(inputScratch_.get(), out, numFrames);
 
     if (outVol != 1.0f) {
-        const size_t total = static_cast<size_t>(numFrames) * static_cast<size_t>(outCh);
+        const size_t total = (size_t)numFrames * (size_t)outCh;
         for (size_t i = 0; i < total; ++i) out[i] *= outVol;
     }
     return oboe::DataCallbackResult::Continue;
@@ -238,12 +234,9 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream * /*oboeStr
 void AudioEngine::onErrorAfterClose(oboe::AudioStream *oboeStream, oboe::Result error) {
     LOGE("Stream error after close: %s", oboe::convertToText(error));
     if (error == oboe::Result::ErrorDisconnected) {
-        // Device (USB) disconnected or changed. Restart on default route.
-        // Note: restart locks mutex; callback is on its own thread but stream is already closed.
-        // We must not call into the same closed stream. Schedule restart by spawning a thread.
-        // Simple approach: detach a thread that restarts.
         std::thread([this]() {
             restart(oboe::kUnspecified, oboe::kUnspecified);
         }).detach();
     }
+    (void)oboeStream;
 }

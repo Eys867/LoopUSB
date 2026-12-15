@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="dc_void">#050508</color>
+    <color name="dc_void">#050505</color>
     <color name="dc_black">#000000</color>
-    <color name="dc_panel">#121218</color>
-    <color name="dc_panel_edge">#5A0E16</color>
-    <color name="dc_blood">#8E0E1E</color>
-    <color name="dc_blood_bright">#FF2A3D</color>
-    <color name="dc_blood_dim">#6E1220</color>
-    <color name="dc_steel">#D6D9DE</color>
-    <color name="dc_dim">#858B95</color>
+    <color name="dc_panel">#181818</color>
+    <color name="dc_panel_edge">#55554F</color>
+    <color name="dc_blood">#9E1616</color>
+    <color name="dc_blood_bright">#E03535</color>
+    <color name="dc_blood_dim">#5C0D0D</color>
+    <color name="dc_steel">#D6D6D0</color>
+    <color name="dc_dim">#8E8E88</color>
+    <color name="dc_frame">#8C8B84</color>
+    <color name="dc_frame_dark">#3C3B37</color>
+    <color name="dc_metal">#2B2B29</color>
+    <color name="dc_metal_light">#6E6E68</color>
+    <color name="dc_tab">#C2C2BA</color>
+    <color name="dc_tab_dark">#7A7A73</color>
+    <color name="dc_tab_text">#5A1717</color>
 </resources>

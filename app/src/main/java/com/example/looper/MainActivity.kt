@@ -16,7 +16,6 @@ import android.view.KeyEvent
 import android.support.v4.media.session.MediaSessionCompat
 import android.widget.ArrayAdapter
 import android.widget.Button
-import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,9 +38,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnStop: Button
     private lateinit var btnUndo: Button
     private lateinit var btnClear: Button
-    private lateinit var inputGainSeek: SeekBar
+    private lateinit var inputGainKnob: KnobView
     private lateinit var inputGainValue: TextView
-    private lateinit var outputVolumeSeek: SeekBar
+    private lateinit var outputVolumeKnob: KnobView
     private lateinit var outputVolumeValue: TextView
     private lateinit var btnBt: Button
     private lateinit var btStatusText: TextView
@@ -99,9 +98,9 @@ class MainActivity : AppCompatActivity() {
         btnStop = findViewById(R.id.btnStop)
         btnUndo = findViewById(R.id.btnUndo)
         btnClear = findViewById(R.id.btnClear)
-        inputGainSeek = findViewById(R.id.inputGainSeek)
+        inputGainKnob = findViewById(R.id.inputGainKnob)
         inputGainValue = findViewById(R.id.inputGainValue)
-        outputVolumeSeek = findViewById(R.id.outputVolumeSeek)
+        outputVolumeKnob = findViewById(R.id.outputVolumeKnob)
         outputVolumeValue = findViewById(R.id.outputVolumeValue)
         btnBt = findViewById(R.id.btnBt)
         btStatusText = findViewById(R.id.btStatusText)
@@ -112,10 +111,10 @@ class MainActivity : AppCompatActivity() {
         val outputVolume = prefs.getFloat(PREF_OUTPUT_VOLUME, 1f)
         btPedalEnabled = prefs.getBoolean(PREF_BT_PEDAL, false)
 
-        inputGainSeek.progress = (inputGain * 100f).toInt().coerceIn(0, 200)
-        outputVolumeSeek.progress = (outputVolume * 100f).toInt().coerceIn(0, 200)
-        inputGainValue.text = "${inputGainSeek.progress}%"
-        outputVolumeValue.text = "${outputVolumeSeek.progress}%"
+        inputGainKnob.progress = (inputGain * 100f).toInt().coerceIn(0, 200)
+        outputVolumeKnob.progress = (outputVolume * 100f).toInt().coerceIn(0, 200)
+        inputGainValue.text = "${inputGainKnob.progress}%"
+        outputVolumeValue.text = "${outputVolumeKnob.progress}%"
         NativeBridge.nativeSetInputGain(inputGain)
         NativeBridge.nativeSetOutputVolume(outputVolume)
 
@@ -150,27 +149,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupControls() {
-        inputGainSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                val gain = progress / 100f
-                inputGainValue.text = "$progress%"
-                NativeBridge.nativeSetInputGain(gain)
-                if (fromUser) prefs.edit().putFloat(PREF_INPUT_GAIN, gain).apply()
-            }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-        })
+        inputGainKnob.onProgressChanged = { progress ->
+            val gain = progress / 100f
+            inputGainValue.text = "$progress%"
+            NativeBridge.nativeSetInputGain(gain)
+            prefs.edit().putFloat(PREF_INPUT_GAIN, gain).apply()
+        }
 
-        outputVolumeSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                val volume = progress / 100f
-                outputVolumeValue.text = "$progress%"
-                NativeBridge.nativeSetOutputVolume(volume)
-                if (fromUser) prefs.edit().putFloat(PREF_OUTPUT_VOLUME, volume).apply()
-            }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-        })
+        outputVolumeKnob.onProgressChanged = { progress ->
+            val volume = progress / 100f
+            outputVolumeValue.text = "$progress%"
+            NativeBridge.nativeSetOutputVolume(volume)
+            prefs.edit().putFloat(PREF_OUTPUT_VOLUME, volume).apply()
+        }
 
         btnBt.setOnClickListener {
             btPedalEnabled = !btPedalEnabled
@@ -256,8 +247,12 @@ class MainActivity : AppCompatActivity() {
         val inLabels = listOf("Auto (prefer USB)") + inputDevices.map { describeDevice(it) }
         val outLabels = listOf("Auto (prefer USB)") + outputDevices.map { describeDevice(it) }
 
-        inputSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, inLabels)
-        outputSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, outLabels)
+        inputSpinner.adapter = ArrayAdapter(this, R.layout.dc_spinner_item, inLabels).apply {
+            setDropDownViewResource(R.layout.dc_spinner_dropdown_item)
+        }
+        outputSpinner.adapter = ArrayAdapter(this, R.layout.dc_spinner_item, outLabels).apply {
+            setDropDownViewResource(R.layout.dc_spinner_dropdown_item)
+        }
 
         val usbInIndex = inputDevices.indexOfFirst { isUsb(it) }
         if (usbInIndex >= 0) inputSpinner.setSelection(usbInIndex + 1)
@@ -322,7 +317,7 @@ class MainActivity : AppCompatActivity() {
         statusText.text =
             "STATE ${state.name} | SR $sr | IN ${selectedDeviceLabel(inputSpinner, inputDevices)} | OUT ${selectedDeviceLabel(outputSpinner, outputDevices)}"
         timingText.text = if (lenFrames > 0) {
-            "LOOP ${"%.2f".format(lenSec)}s  POS ${"%.2f".format(posSec)}s  GAIN ${inputGainSeek.progress}%  VOL ${outputVolumeSeek.progress}%"
+            "LOOP ${"%.2f".format(lenSec)}s  POS ${"%.2f".format(posSec)}s  GAIN ${inputGainKnob.progress}%  VOL ${outputVolumeKnob.progress}%"
         } else {
             "LOOP NOT SET // FIRST REC DEFINES LENGTH"
         }

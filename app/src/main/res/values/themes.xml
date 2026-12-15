@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.UsbLooper.DeathCore" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:windowBackground">@drawable/dc_background</item>
+        <item name="android:windowBackground">@color/dc_void</item>
         <item name="android:colorForeground">@color/dc_steel</item>
         <item name="android:textColorPrimary">@color/dc_steel</item>
         <item name="android:textColorSecondary">@color/dc_dim</item>
@@ -13,5 +13,24 @@
         <item name="android:statusBarColor">@color/dc_void</item>
         <item name="android:navigationBarColor">@color/dc_void</item>
         <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="DeathCoreSection">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">26dp</item>
+        <item name="android:background">@drawable/dc_section_tab</item>
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:textColor">@color/dc_tab_text</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.UsbLooper.Circle" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
     </style>
 </resources>

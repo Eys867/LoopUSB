@@ -343,23 +343,22 @@ class MainActivity : AppCompatActivity() {
         val sampleRate = preferredSampleRate(outDev)
         val burst = 192
 
-        // Feedback safety: if using built-in mic + built-in speaker, keep input monitor off by default.
+        // Feedback safety: if using built-in mic + built-in speaker, force monitor OFF at runtime.
         val inInfo = inputDevices.firstOrNull { it.id == inDev }
         val outInfo = outputDevices.firstOrNull { it.id == outDev }
         val risky = isBuiltInMic(inInfo) && isBuiltInSpeaker(outInfo)
-        if (risky && NativeBridge.nativeIsInputMonitorEnabled()) {
+        if (risky) {
             NativeBridge.nativeSetInputMonitor(false)
-            prefs.edit().putBoolean(PREF_INPUT_MONITOR, false).apply()
+        } else {
+            // Restore user preference on safe routes.
+            NativeBridge.nativeSetInputMonitor(prefs.getBoolean(PREF_INPUT_MONITOR, false))
         }
 
         val ok = NativeBridge.nativeStart(inDev, outDev, sampleRate, burst)
         statusText.text = if (ok) "ENGINE RUNNING" else "ENGINE START FAILED"
         if (risky) {
-            btStatusText.text = if (btPedalEnabled) {
-                "ARMED // pedal toggles REC on selected track (feedback-safe mode)"
-            } else {
-                "Feedback-safe: mic+speaker route detected, IN MON forced OFF"
-            }
+            btStatusText.text = "Feedback-safe: MIC->SPEAKER detected, IN MON forced OFF"
+            btStatusText.setTextColor(ContextCompat.getColor(this, R.color.dc_blood_bright))
         }
         updateUi()
     }
@@ -581,3 +580,5 @@ class MainActivity : AppCompatActivity() {
         private const val PREF_INPUT_MONITOR = "input_monitor"
     }
 }
+
+

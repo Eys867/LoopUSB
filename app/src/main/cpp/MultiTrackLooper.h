@@ -36,10 +36,9 @@ public:
         sampleRate_ = sampleRate;
         channelCount_ = channelCount;
         maxFrames_ = (int64_t)sampleRate * maxSeconds;
-        tracks_.assign(kTrackCount, Track{});
-        for (auto &t : tracks_) {
-            t.buffer.assign((size_t)maxFrames_ * (size_t)channelCount_, 0.0f);
-            resetTrackState(t);
+        for (int i = 0; i < kTrackCount; ++i) {
+            tracks_[i].buffer.assign((size_t)maxFrames_ * (size_t)channelCount_, 0.0f);
+            resetTrackState(tracks_[i]);
         }
         masterLength_.store(0, std::memory_order_release);
         selectedTrack_.store(0, std::memory_order_release);
@@ -443,7 +442,7 @@ private:
         }
     }
 
-    std::vector<Track> tracks_;
+    Track tracks_[kTrackCount];
     int32_t sampleRate_ = 48000;
     int32_t channelCount_ = 2;
     int64_t maxFrames_ = 0;
@@ -453,4 +452,5 @@ private:
     std::atomic<bool> outputMuted_{false};
     std::atomic<bool> inputMonitor_{false};
 };
+
 
